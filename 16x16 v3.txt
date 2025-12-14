@@ -1,0 +1,949 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
+  <title>WAR GRID (v3.1 patched)</title>
+  <style>
+    :root{
+      --bg:#050607;
+      --panel:#0b1310;
+      --panel2:#08100d;
+      --grid:#0e1a14;
+      --line:#0aff3a;
+      --line2:#0aa92f;
+      --text:#bfffd0;
+      --muted:#6acb85;
+      --danger:#ff3d3d;
+      --warn:#ffd54a;
+      --cardA:#1a2a22;
+      --cardB:#132018;
+      --shadow: 0 0 18px rgba(10,255,58,.16);
+    }
+    html,body{height:100%;background:var(--bg);color:var(--text);margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;}
+    *{box-sizing:border-box; user-select:none; -webkit-user-select:none;}
+    .wrap{display:flex;gap:14px; padding:14px; height:100%;}
+    .left{flex:1; min-width:520px; display:flex; flex-direction:column; gap:10px;}
+    .title{
+      text-align:center; letter-spacing:2px; font-weight:800; font-size:34px;
+      color:#1a2b22; text-shadow:0 0 18px rgba(10,255,58,.10);
+      padding:6px 0;
+    }
+    .boardFrame{
+      flex:1;
+      border:2px solid var(--line);
+      border-radius:16px;
+      box-shadow: var(--shadow);
+      padding:10px;
+      background:linear-gradient(180deg, rgba(10,255,58,.05), rgba(10,255,58,.01));
+      position:relative;
+      min-height:520px;
+      overflow:hidden;
+    }
+    .board{
+      width:100%;
+      height:100%;
+      display:grid;
+      grid-template-columns: repeat(16, 1fr);
+      grid-template-rows: repeat(16, 1fr);
+      gap:6px;
+      padding:8px;
+      border-radius:12px;
+      background:rgba(0,0,0,.25);
+    }
+    .cell{
+      background:rgba(255,255,255,.03);
+      border:1px solid rgba(10,255,58,.14);
+      border-radius:8px;
+      position:relative;
+      overflow:hidden;
+      cursor:pointer;
+      touch-action:manipulation;
+    }
+    .cell:hover{outline:1px solid rgba(10,255,58,.35);}
+    .cell.blocked{cursor:not-allowed; opacity:.55;}
+    .chip{
+      position:absolute; inset:0;
+      display:flex; align-items:center; justify-content:center;
+      padding:4px;
+    }
+    .card{
+      width:94%; height:94%;
+      border-radius:10px;
+      border:1px solid rgba(10,255,58,.30);
+      background:linear-gradient(180deg, var(--cardA), var(--cardB));
+      box-shadow:0 0 10px rgba(10,255,58,.12);
+      display:flex; flex-direction:column; justify-content:space-between;
+      padding:6px;
+      font-size:12px;
+    }
+    .card .top{display:flex; justify-content:space-between; gap:8px; align-items:center;}
+    .badge{
+      font-size:11px; padding:2px 6px; border-radius:999px;
+      border:1px solid rgba(10,255,58,.35); color:var(--text);
+      background:rgba(10,255,58,.08);
+      white-space:nowrap;
+    }
+    .ownerA{border-color:rgba(80,180,255,.45); box-shadow:0 0 10px rgba(80,180,255,.15);}
+    .ownerB{border-color:rgba(255,80,120,.45); box-shadow:0 0 10px rgba(255,80,120,.15);}
+    .cardName{font-weight:800; letter-spacing:.5px;}
+    .stats{display:flex; justify-content:space-between; color:var(--muted); font-size:11px;}
+    .hp{color:#8dffb0; font-weight:800;}
+    .val{color:#ffe08a; font-weight:800;}
+    .act{color:#9ad2ff; font-weight:800;}
+    .right{width:380px; max-width:42vw; display:flex; flex-direction:column; gap:10px;}
+    .panel{
+      border:2px solid var(--line2);
+      border-radius:16px;
+      background:linear-gradient(180deg, rgba(10,255,58,.05), rgba(10,255,58,.01));
+      box-shadow: var(--shadow);
+      padding:12px;
+    }
+    .row{display:flex; gap:10px; align-items:center; flex-wrap:wrap;}
+    .kv{display:flex; gap:8px; align-items:center; color:var(--muted);}
+    .kv b{color:var(--text);}
+    button{
+      appearance:none;
+      border:2px solid var(--line);
+      background:rgba(0,0,0,.35);
+      color:var(--text);
+      font-weight:800;
+      padding:12px 14px;
+      border-radius:14px;
+      cursor:pointer;
+      box-shadow:0 0 14px rgba(10,255,58,.10);
+      touch-action:manipulation;
+    }
+    button:hover{background:rgba(10,255,58,.08);}
+    button:active{transform:translateY(1px);}
+    button:disabled{opacity:.5; cursor:not-allowed;}
+    .btnWide{width:100%;}
+    .hint{
+      font-size:13px; line-height:1.35; color:var(--muted);
+      border:1px dashed rgba(10,255,58,.25);
+      border-radius:12px; padding:10px;
+      background:rgba(0,0,0,.18);
+    }
+    .subTitle{font-weight:900; letter-spacing:1px; margin:0 0 8px 0;}
+    .hand{
+      display:flex; gap:10px; flex-wrap:wrap;
+      padding:10px; border-radius:14px;
+      background:rgba(0,0,0,.20);
+      border:1px solid rgba(10,255,58,.18);
+      min-height:110px;
+    }
+    .handCard{
+      width:108px; height:92px;
+      border-radius:14px;
+      border:1px solid rgba(10,255,58,.25);
+      background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));
+      box-shadow:0 0 10px rgba(10,255,58,.08);
+      padding:8px;
+      cursor:pointer;
+      display:flex; flex-direction:column; justify-content:space-between;
+    }
+    .handCard.selected{outline:2px solid var(--line); box-shadow:0 0 18px rgba(10,255,58,.20);}
+    .handCard .t{display:flex; justify-content:space-between; align-items:center; gap:6px;}
+    .handCard .n{font-weight:900; font-size:12px;}
+    .small{font-size:11px; color:var(--muted);}
+    .buyGrid{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+    .buyCard{padding:10px; border-radius:14px; background:rgba(0,0,0,.20); border:1px solid rgba(10,255,58,.18);}
+    .buyCard h4{margin:0 0 4px 0; font-size:13px;}
+    .buyCard .p{font-size:12px; color:var(--muted); margin:0 0 8px 0; line-height:1.25;}
+    .buyCard .buyRow{display:flex; justify-content:space-between; align-items:center; gap:10px;}
+    .tag{font-size:11px; padding:2px 7px; border-radius:999px; border:1px solid rgba(10,255,58,.25); color:var(--muted); white-space:nowrap;}
+    .log{
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size:11px; line-height:1.35;
+      background:rgba(0,0,0,.30);
+      border:1px solid rgba(10,255,58,.15);
+      border-radius:12px;
+      padding:10px;
+      max-height:160px;
+      overflow:auto;
+      color:#b9ffd0;
+      white-space:pre-wrap;
+    }
+
+    /* ARM overlay */
+    .overlay{
+      position:absolute; inset:0;
+      background:rgba(0,0,0,.72);
+      display:flex; align-items:center; justify-content:center;
+      padding:18px;
+      z-index:50;
+    }
+    .overlayCard{
+      width:min(520px, 96%);
+      border:2px solid var(--line);
+      border-radius:18px;
+      box-shadow:0 0 26px rgba(10,255,58,.18);
+      background:linear-gradient(180deg, rgba(10,255,58,.08), rgba(10,255,58,.02));
+      padding:18px;
+    }
+    .overlayCard h2{
+      margin:0 0 10px 0; text-align:center; letter-spacing:1px;
+    }
+    .overlayCard .box{
+      border:1px dashed rgba(10,255,58,.35);
+      border-radius:14px;
+      padding:12px;
+      background:rgba(0,0,0,.18);
+      color:var(--muted);
+      line-height:1.35;
+      margin-bottom:12px;
+      font-size:13px;
+    }
+
+    @media (max-width: 980px){
+      .wrap{flex-direction:column;}
+      .right{width:100%; max-width:none;}
+      .left{min-width:unset;}
+      .boardFrame{min-height:520px;}
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="left">
+      <div class="title">WAR GRID</div>
+
+      <div class="boardFrame" id="boardFrame">
+        <div class="overlay" id="armOverlay">
+          <div class="overlayCard">
+            <h2>ARM SYSTEM (READY)</h2>
+            <div class="box">
+              This build requires a user gesture to enable audio and gameplay.<br>
+              Click START once. After that: deploy by selecting a card, then a column (gravity).
+            </div>
+            <button class="btnWide" id="startBtn">START</button>
+          </div>
+        </div>
+
+        <div class="board" id="board"></div>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="panel">
+        <div class="row" style="justify-content:space-between;">
+          <div class="kv">Phase: <b id="phaseTxt">LOCKED</b></div>
+          <div class="kv">Turn: <b id="turnTxt">-</b></div>
+        </div>
+        <div class="row" style="justify-content:space-between; margin-top:6px;">
+          <div class="kv">Player: <b id="playerTxt">-</b></div>
+          <div class="kv">Gold: <b id="goldTxt">0</b></div>
+        </div>
+
+        <div style="height:10px"></div>
+
+        <button class="btnWide" id="btnActivation">Passer à l'activation</button>
+        <div style="height:10px"></div>
+        <button class="btnWide" id="btnEndTurn">Fin de tour</button>
+
+        <div style="height:10px"></div>
+        <div class="hint" id="hintTxt">
+          Locked. Press START.
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="subTitle">Main (Deck tactique)</div>
+        <div class="hand" id="hand"></div>
+        <div class="row" style="margin-top:10px; justify-content:space-between;">
+          <div class="kv">Selected: <b id="selTxt">none</b></div>
+          <div class="kv">Target: <b id="tgtTxt">none</b></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="subTitle">Approvisionnement (achat avec Or)</div>
+        <div class="buyGrid">
+          <div class="buyCard">
+            <h4>Hameau</h4>
+            <p class="p">Town that generates +1 gold at end of your turns.</p>
+            <div class="buyRow">
+              <span class="tag">Cost 4G</span>
+              <button id="buyHamlet">Buy</button>
+            </div>
+          </div>
+          <div class="buyCard">
+            <h4>Poste avancé</h4>
+            <p class="p">Town that generates +2 gold at end of your turns.</p>
+            <div class="buyRow">
+              <span class="tag">Cost 7G</span>
+              <button id="buyOutpost">Buy</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="subTitle">System Log</div>
+        <div class="log" id="log"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  "use strict";
+
+  /* =========================
+     Audio (WebAudio, gesture-locked)
+  ========================== */
+  let audioCtx = null;
+  let audioArmed = false;
+
+  function ensureAudio(){
+    if (audioCtx) return;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    audioCtx = Ctx ? new Ctx() : null;
+  }
+
+  function beep(freq=220, dur=0.07, gain=0.05){
+    if (!audioArmed || !audioCtx) return;
+    const t0 = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, t0);
+    g.gain.setValueAtTime(gain, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g);
+    g.connect(audioCtx.destination);
+    osc.start(t0);
+    osc.stop(t0 + dur);
+  }
+
+  function sfx(name){
+    // Minimal but distinct
+    if (name === "click") beep(420, 0.05, 0.045);
+    else if (name === "deploy") { beep(260, 0.06, 0.05); setTimeout(()=>beep(340,0.05,0.035), 40); }
+    else if (name === "deny") { beep(140, 0.08, 0.06); setTimeout(()=>beep(110,0.10,0.05), 60); }
+    else if (name === "boom") { beep(90, 0.10, 0.06); setTimeout(()=>beep(70,0.12,0.05), 70); }
+    else if (name === "gold") { beep(520, 0.05, 0.035); setTimeout(()=>beep(660,0.05,0.03), 60); }
+  }
+
+  async function unlockAudio(){
+    ensureAudio();
+    if (!audioCtx) return;
+    try{
+      if (audioCtx.state !== "running") await audioCtx.resume();
+      audioArmed = true;
+      // silent ping to finalize
+      beep(1, 0.01, 0.0001);
+      logLine("Audio armed.");
+    }catch(e){
+      logLine("Audio arm failed: " + (e && e.message ? e.message : "unknown"));
+    }
+  }
+
+  /* =========================
+     Game model
+  ========================== */
+  const ROWS = 16, COLS = 16;
+
+  const CardType = Object.freeze({
+    TOWN: "TOWN",
+    WEAPON: "WEAPON",
+    SHIELD: "SHIELD"
+  });
+
+  // Card template factory
+  function makeCard(spec){
+    return {
+      id: cryptoId(),
+      name: spec.name,
+      type: spec.type,
+      hp: spec.hp ?? 4,
+      value: spec.value ?? 1,       // gold gained when destroyed
+      act: spec.act ?? 1,           // activation power
+      income: spec.income ?? 0,      // towns only
+      range: spec.range ?? 0,        // weapons only
+      pattern: spec.pattern ?? "line", // line / cross / diag
+      owner: spec.owner ?? "A",
+    };
+  }
+
+  function cryptoId(){
+    // simple, no external deps
+    return Math.random().toString(16).slice(2) + "-" + Math.random().toString(16).slice(2);
+  }
+
+  const state = {
+    armed:false,
+    phase:"LOCKED", // DEPLOY | ACTIVATION | LOCKED
+    turn:1,
+    currentPlayer:"A",
+    gold:{A:0,B:0},
+    board: Array.from({length:ROWS}, ()=>Array.from({length:COLS}, ()=>null)),
+    hand:{A:[],B:[]},
+    selectedCardId:null,
+    activationSource:null, // {r,c} for allied card
+    targetCell:null,       // {r,c}
+  };
+
+  /* =========================
+     UI references
+  ========================== */
+  const boardEl = document.getElementById("board");
+  const overlayEl = document.getElementById("armOverlay");
+  const startBtn = document.getElementById("startBtn");
+  const phaseTxt = document.getElementById("phaseTxt");
+  const turnTxt = document.getElementById("turnTxt");
+  const playerTxt = document.getElementById("playerTxt");
+  const goldTxt = document.getElementById("goldTxt");
+  const handEl = document.getElementById("hand");
+  const selTxt = document.getElementById("selTxt");
+  const tgtTxt = document.getElementById("tgtTxt");
+  const hintTxt = document.getElementById("hintTxt");
+  const logEl = document.getElementById("log");
+  const btnActivation = document.getElementById("btnActivation");
+  const btnEndTurn = document.getElementById("btnEndTurn");
+  const buyHamlet = document.getElementById("buyHamlet");
+  const buyOutpost = document.getElementById("buyOutpost");
+
+  /* =========================
+     Build grid cells once
+  ========================== */
+  const cellEls = [];
+  function buildGrid(){
+    boardEl.innerHTML = "";
+    cellEls.length = 0;
+    for (let r=0;r<ROWS;r++){
+      for (let c=0;c<COLS;c++){
+        const cell = document.createElement("div");
+        cell.className = "cell blocked";
+        cell.dataset.r = String(r);
+        cell.dataset.c = String(c);
+        cell.addEventListener("pointerdown", onCellPointer, {passive:true});
+        boardEl.appendChild(cell);
+        cellEls.push(cell);
+      }
+    }
+  }
+
+  /* =========================
+     Logging
+  ========================== */
+  function logLine(msg){
+    const stamp = new Date().toLocaleTimeString();
+    logEl.textContent = `[${stamp}] ${msg}\n` + logEl.textContent;
+  }
+
+  /* =========================
+     Deck / draw
+  ========================== */
+  const BASE_DECK = [
+    {name:"Rocket", type:CardType.WEAPON, hp:4, value:3, act:2, range:6, pattern:"line"},
+    {name:"Laser",  type:CardType.WEAPON, hp:4, value:2, act:1, range:16, pattern:"line"},
+    {name:"Drone",  type:CardType.WEAPON, hp:4, value:2, act:1, range:4, pattern:"cross"},
+    {name:"Shield", type:CardType.SHIELD, hp:6, value:2, act:1},
+    {name:"Feu",    type:CardType.WEAPON, hp:4, value:3, act:2, range:3, pattern:"cross"},
+    {name:"Town",   type:CardType.TOWN,   hp:6, value:3, act:0, income:1},
+  ];
+
+  function randomFrom(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+  function drawCard(player){
+    const pick = randomFrom(BASE_DECK);
+    const card = makeCard({...pick, owner:player});
+    state.hand[player].push(card);
+    logLine(`Draw: ${player} -> ${card.name}`);
+  }
+
+  function initHands(){
+    state.hand.A = [];
+    state.hand.B = [];
+    for (let i=0;i<5;i++){ drawCard("A"); drawCard("B"); }
+  }
+
+  /* =========================
+     Rules
+  ========================== */
+  function canInteract(){
+    return state.armed && (state.phase === "DEPLOY" || state.phase === "ACTIVATION");
+  }
+
+  function gravityDrop(col, card){
+    for (let r=ROWS-1; r>=0; r--){
+      if (!state.board[r][col]){
+        state.board[r][col] = card;
+        return {r,c:col};
+      }
+    }
+    return null;
+  }
+
+  function cellAt(r,c){
+    if (r<0||c<0||r>=ROWS||c>=COLS) return null;
+    return state.board[r][c];
+  }
+
+  function destroyAt(r,c, cause=""){
+    const target = cellAt(r,c);
+    if (!target) return false;
+    state.board[r][c] = null;
+    // Gold to attacker (current player)
+    state.gold[state.currentPlayer] += target.value;
+    sfx("boom");
+    logLine(`Destroyed (${cause}) at ${r},${c} -> +${target.value}G to ${state.currentPlayer}`);
+    return true;
+  }
+
+  function applyTownIncome(player){
+    let income = 0;
+    for (let r=0;r<ROWS;r++){
+      for (let c=0;c<COLS;c++){
+        const card = state.board[r][c];
+        if (card && card.owner === player && card.type === CardType.TOWN){
+          income += (card.income || 0);
+        }
+      }
+    }
+    if (income > 0){
+      state.gold[player] += income;
+      sfx("gold");
+      logLine(`Town income: ${player} +${income}G`);
+    }
+  }
+
+  function checkVictory(){
+    // Victory: opponent has no cards on board
+    const opp = state.currentPlayer === "A" ? "B" : "A";
+    let oppCount = 0;
+    for (let r=0;r<ROWS;r++){
+      for (let c=0;c<COLS;c++){
+        const card = state.board[r][c];
+        if (card && card.owner === opp) oppCount++;
+      }
+    }
+    if (oppCount === 0){
+      state.phase = "LOCKED";
+      hintTxt.textContent = `VICTORY: Player ${state.currentPlayer} (opponent has no cards on board).`;
+      logLine(`VICTORY -> ${state.currentPlayer}`);
+      overlayEl.style.display = "flex";
+      overlayEl.querySelector("h2").textContent = "VICTORY";
+      overlayEl.querySelector(".box").innerHTML =
+        `Player <b>${state.currentPlayer}</b> wins.<br><br>Press START to restart.`;
+      startBtn.textContent = "RESTART";
+      state.armed = false; // force re-arm
+      audioArmed = false;  // next press re-resume audio
+      return true;
+    }
+    return false;
+  }
+
+  /* =========================
+     Input handlers
+  ========================== */
+  function onCellPointer(ev){
+    if (!canInteract()) return;
+
+    const cell = ev.currentTarget;
+    const r = parseInt(cell.dataset.r, 10);
+    const c = parseInt(cell.dataset.c, 10);
+
+    if (state.phase === "DEPLOY"){
+      if (!state.selectedCardId){
+        sfx("deny");
+        logLine("Deploy blocked: no card selected.");
+        return;
+      }
+      const card = state.hand[state.currentPlayer].find(x => x.id === state.selectedCardId);
+      if (!card){
+        sfx("deny");
+        logLine("Deploy blocked: selected card missing.");
+        return;
+      }
+      // Deploy by column (gravity)
+      const pos = gravityDrop(c, card);
+      if (!pos){
+        sfx("deny");
+        logLine(`Column ${c} is full.`);
+        return;
+      }
+      // remove from hand
+      state.hand[state.currentPlayer] = state.hand[state.currentPlayer].filter(x => x.id !== card.id);
+      state.selectedCardId = null;
+      sfx("deploy");
+      logLine(`Deployed ${card.name} in column ${c} -> landed at ${pos.r},${pos.c}`);
+      renderAll();
+      return;
+    }
+
+    if (state.phase === "ACTIVATION"){
+      // Step 1: pick allied source card
+      if (!state.activationSource){
+        const src = cellAt(r,c);
+        if (!src || src.owner !== state.currentPlayer){
+          sfx("deny");
+          logLine("Activation: select an allied card first.");
+          return;
+        }
+        if (src.act <= 0){
+          sfx("deny");
+          logLine("Activation: that card has no activation.");
+          return;
+        }
+        state.activationSource = {r,c};
+        sfx("click");
+        logLine(`Activation source selected at ${r},${c} (${src.name})`);
+        renderAll();
+        return;
+      }
+
+      // Step 2: choose target cell
+      state.targetCell = {r,c};
+      const srcPos = state.activationSource;
+      const srcCard = cellAt(srcPos.r, srcPos.c);
+      if (!srcCard){
+        sfx("deny");
+        logLine("Activation failed: source card missing.");
+        state.activationSource = null;
+        state.targetCell = null;
+        renderAll();
+        return;
+      }
+
+      // Simple attack rules:
+      // - WEAPON: can destroy one enemy card within its pattern/range
+      // - SHIELD: can "block" one attack (not implemented); here it pings only
+      // - TOWN: no activation
+      const ok = resolveActivation(srcPos, {r,c}, srcCard);
+      if (!ok){
+        sfx("deny");
+        logLine("Activation: invalid target.");
+      }
+      // reset activation selection after attempt
+      state.activationSource = null;
+      state.targetCell = null;
+      renderAll();
+      checkVictory();
+      return;
+    }
+  }
+
+  function resolveActivation(srcPos, tgtPos, srcCard){
+    const tr = tgtPos.r, tc = tgtPos.c;
+
+    if (srcCard.type === CardType.TOWN){
+      return false;
+    }
+
+    if (srcCard.type === CardType.SHIELD){
+      // Placeholder: a “shield pulse” (no lethal effect)
+      sfx("click");
+      logLine(`Shield pulse at ${srcPos.r},${srcPos.c} (no effect in this build).`);
+      return true;
+    }
+
+    if (srcCard.type === CardType.WEAPON){
+      const target = cellAt(tr,tc);
+      if (!target || target.owner === state.currentPlayer){
+        return false;
+      }
+      // Validate pattern/range
+      const dr = tr - srcPos.r;
+      const dc = tc - srcPos.c;
+      const dist = Math.max(Math.abs(dr), Math.abs(dc));
+
+      if (srcCard.pattern === "line"){
+        const straight = (dr === 0 || dc === 0);
+        if (!straight) return false;
+      }
+      if (srcCard.pattern === "diag"){
+        if (Math.abs(dr) !== Math.abs(dc)) return false;
+      }
+      if (srcCard.pattern === "cross"){
+        // cross = line only (same as straight)
+        const straight = (dr === 0 || dc === 0);
+        if (!straight) return false;
+      }
+      if (dist > (srcCard.range || 0)) return false;
+
+      // Apply activation "damage" as destroy for simplicity
+      return destroyAt(tr,tc, srcCard.name);
+    }
+
+    return false;
+  }
+
+  /* =========================
+     Buttons
+  ========================== */
+  btnActivation.addEventListener("pointerdown", () => {
+    if (!state.armed) { sfx("deny"); return; }
+    sfx("click");
+    if (state.phase !== "DEPLOY"){
+      logLine("Already in activation (or locked).");
+      return;
+    }
+    state.phase = "ACTIVATION";
+    state.activationSource = null;
+    state.targetCell = null;
+    logLine("Phase -> ACTIVATION");
+    renderAll();
+  }, {passive:true});
+
+  btnEndTurn.addEventListener("pointerdown", () => {
+    if (!state.armed) { sfx("deny"); return; }
+    sfx("click");
+    endTurn();
+  }, {passive:true});
+
+  buyHamlet.addEventListener("pointerdown", () => buyTown("Hameau", 4, 6, 3, 1), {passive:true});
+  buyOutpost.addEventListener("pointerdown", () => buyTown("Poste avancé", 7, 8, 5, 2), {passive:true});
+
+  function buyTown(name, cost, hp, value, income){
+    if (!state.armed) { sfx("deny"); return; }
+    const p = state.currentPlayer;
+    if (state.gold[p] < cost){
+      sfx("deny");
+      logLine(`Buy failed: need ${cost}G.`);
+      return;
+    }
+    state.gold[p] -= cost;
+    const card = makeCard({name, type:CardType.TOWN, hp, value, act:0, income, owner:p});
+    state.hand[p].push(card);
+    sfx("gold");
+    logLine(`Bought ${name} for ${cost}G -> added to hand (${p}).`);
+    renderAll();
+  }
+
+  /* =========================
+     START (the critical fix)
+  ========================== */
+  startBtn.addEventListener("pointerdown", async () => {
+    // Always works: unlock audio + hide overlay + start/restart
+    await unlockAudio();
+
+    // If victory overlay/restart: reset game
+    resetGame();
+
+    overlayEl.style.display = "none";
+    state.armed = true;
+    state.phase = "DEPLOY";
+    hintTxt.textContent = "Deployment: select a card, then click a column (gravity).";
+    sfx("click");
+    logLine("START pressed -> system armed.");
+    renderAll();
+  }, {passive:true});
+
+  /* =========================
+     Turn flow
+  ========================== */
+  function endTurn(){
+    // Income for current player at end of their turn
+    applyTownIncome(state.currentPlayer);
+
+    // Draw 1 card for the current player (as requested)
+    drawCard(state.currentPlayer);
+
+    // Switch player
+    state.currentPlayer = (state.currentPlayer === "A") ? "B" : "A";
+    state.turn += 1;
+
+    // Reset selections
+    state.phase = "DEPLOY";
+    state.selectedCardId = null;
+    state.activationSource = null;
+    state.targetCell = null;
+
+    logLine(`Turn -> ${state.turn} | Player -> ${state.currentPlayer}`);
+    renderAll();
+  }
+
+  /* =========================
+     Rendering
+  ========================== */
+  function renderAll(){
+    // top stats
+    phaseTxt.textContent = state.phase;
+    turnTxt.textContent = String(state.turn);
+    playerTxt.textContent = state.currentPlayer;
+    goldTxt.textContent = String(state.gold[state.currentPlayer]);
+
+    // hint
+    if (!state.armed){
+      hintTxt.textContent = "Locked. Press START.";
+    } else if (state.phase === "DEPLOY"){
+      hintTxt.textContent = "Deployment: select a card, then click a column. Cards fall with gravity.";
+    } else if (state.phase === "ACTIVATION"){
+      hintTxt.textContent = "Activation: select an allied card, then select a target. Destroying enemy cards grants gold (value).";
+    }
+
+    // selection texts
+    const selected = state.hand[state.currentPlayer].find(x => x.id === state.selectedCardId);
+    selTxt.textContent = selected ? selected.name : "none";
+    if (state.activationSource){
+      const src = cellAt(state.activationSource.r, state.activationSource.c);
+      selTxt.textContent = src ? `SRC:${src.name}@${state.activationSource.r},${state.activationSource.c}` : "none";
+    }
+    tgtTxt.textContent = state.targetCell ? `${state.targetCell.r},${state.targetCell.c}` : "none";
+
+    // enable/disable cells (overlay blocks anyway, but keep consistent)
+    for (const cell of cellEls){
+      cell.classList.toggle("blocked", !canInteract());
+    }
+
+    // board cells
+    for (let r=0;r<ROWS;r++){
+      for (let c=0;c<COLS;c++){
+        const idx = r*COLS + c;
+        const cell = cellEls[idx];
+        const card = state.board[r][c];
+        cell.innerHTML = ""; // small grid, ok
+
+        // highlight activation selections
+        if (state.activationSource && state.activationSource.r === r && state.activationSource.c === c){
+          cell.style.outline = "2px solid rgba(10,255,58,.7)";
+        } else if (state.targetCell && state.targetCell.r === r && state.targetCell.c === c){
+          cell.style.outline = "2px solid rgba(255,213,74,.7)";
+        } else {
+          cell.style.outline = "none";
+        }
+
+        if (!card) continue;
+
+        const chip = document.createElement("div");
+        chip.className = "chip";
+        const view = document.createElement("div");
+        view.className = "card " + (card.owner === "A" ? "ownerA" : "ownerB");
+
+        const top = document.createElement("div");
+        top.className = "top";
+        const nm = document.createElement("div");
+        nm.className = "cardName";
+        nm.textContent = card.name;
+        const badge = document.createElement("div");
+        badge.className = "badge";
+        badge.textContent = card.type;
+        top.appendChild(nm);
+        top.appendChild(badge);
+
+        const stats = document.createElement("div");
+        stats.className = "stats";
+        stats.innerHTML =
+          `<span class="hp">HP ${card.hp}</span>
+           <span class="val">V ${card.value}</span>
+           <span class="act">A ${card.act}</span>`;
+
+        view.appendChild(top);
+        view.appendChild(stats);
+        chip.appendChild(view);
+        cell.appendChild(chip);
+      }
+    }
+
+    // hand
+    renderHand();
+  }
+
+  function renderHand(){
+    const p = state.currentPlayer;
+    const hand = state.hand[p];
+    handEl.innerHTML = "";
+
+    if (!state.armed){
+      handEl.innerHTML = `<div class="small">Press START to arm the system.</div>`;
+      return;
+    }
+
+    for (const card of hand){
+      const el = document.createElement("div");
+      el.className = "handCard" + (card.id === state.selectedCardId ? " selected" : "");
+      el.addEventListener("pointerdown", () => {
+        if (!state.armed){ sfx("deny"); return; }
+        if (state.phase !== "DEPLOY"){
+          sfx("deny");
+          logLine("Select cards only during DEPLOY.");
+          return;
+        }
+        state.selectedCardId = (state.selectedCardId === card.id) ? null : card.id;
+        sfx("click");
+        renderAll();
+      }, {passive:true});
+
+      const t = document.createElement("div");
+      t.className = "t";
+      const n = document.createElement("div");
+      n.className = "n";
+      n.textContent = card.name;
+
+      const kind = document.createElement("div");
+      kind.className = "tag";
+      kind.textContent = card.type;
+
+      t.appendChild(n);
+      t.appendChild(kind);
+
+      const s = document.createElement("div");
+      s.className = "small";
+      const extra = (card.type === CardType.TOWN) ? `+${card.income}/turn` :
+                    (card.type === CardType.WEAPON) ? `R${card.range} ${card.pattern}` :
+                    `Support`;
+      s.textContent = `HP ${card.hp} | V ${card.value} | A ${card.act} | ${extra}`;
+
+      el.appendChild(t);
+      el.appendChild(s);
+      handEl.appendChild(el);
+    }
+  }
+
+  /* =========================
+     Reset
+  ========================== */
+  function resetGame(){
+    // full reset, but keep overlay text clean
+    state.turn = 1;
+    state.currentPlayer = "A";
+    state.gold.A = 0;
+    state.gold.B = 0;
+    state.selectedCardId = null;
+    state.activationSource = null;
+    state.targetCell = null;
+    state.phase = "DEPLOY";
+    state.board = Array.from({length:ROWS}, ()=>Array.from({length:COLS}, ()=>null));
+    initHands();
+
+    // restore overlay title for next time if needed
+    overlayEl.querySelector("h2").textContent = "ARM SYSTEM (READY)";
+    overlayEl.querySelector(".box").innerHTML =
+      "This build requires a user gesture to enable audio and gameplay.<br>Click START once. After that: deploy by selecting a card, then a column (gravity).";
+    startBtn.textContent = "START";
+
+    logLine("Game reset.");
+  }
+
+  /* =========================
+     Boot
+  ========================== */
+  buildGrid();
+  // Start locked until START is pressed
+  state.armed = false;
+  state.phase = "LOCKED";
+  resetGame();
+  state.armed = false;
+  state.phase = "LOCKED";
+  renderAll();
+  logLine("Boot complete. Waiting for START.");
+
+  // Safety: if overlay is hidden by user CSS or something, keep input locked until armed
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && state.armed){
+      // quick way to re-open overlay for testing
+      overlayEl.style.display = "flex";
+      state.armed = false;
+      state.phase = "LOCKED";
+      renderAll();
+      logLine("System locked (ESC).");
+    }
+  });
+
+})();
+</script>
+</body>
+</html>
